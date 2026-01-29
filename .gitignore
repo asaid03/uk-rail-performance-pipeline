@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+venv/
+env/
+
+# Data files  raw and processed
+data/raw/*.ods
+data/raw/*.csv
+data/raw/*.xlsx
+data/processed/*.csv
+*.db
+*.sqlite
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
