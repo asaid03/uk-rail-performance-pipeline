@@ -64,9 +64,9 @@ def main():
     """Load data and validate it."""
     import sys
     from pathlib import Path
-    sys.path.append(str(Path(__file__).parent.parent))
+    sys.path.append(str(Path(__file__).parent.parent.parent))
     
-    from ingestion.load_data import main as load_data
+    from src.data_processing.load_data import main as load_data
     
     datasets = load_data()
     reports = validate_all(datasets)
