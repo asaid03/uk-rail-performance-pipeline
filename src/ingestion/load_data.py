@@ -13,31 +13,35 @@ from pathlib import Path
 
 def load_orr_file(filename, header_row=5):
     """
-    Load an ODS file from ORR data portal.
-    
-    These files are structured weirdly - metadata at top, then actual data.
-    
+    Load train ORR  files and carry out some basic cleaning:
     """
-    data_path = Path("data/raw") / filename
-    
+    BASE_DIR = Path(__file__).parent.parent.parent
+    data_path = BASE_DIR / "data" / "raw" / filename
+
     print(f"\n Loading {filename}...")
-    
+
     try:
-        # Sheet 2 (index 2) has the actual data table
-        # Sheets 0-1 are just cover pages and notes
         df = pd.read_excel(
             data_path,
-            engine='odf',
+            engine="odf",
             sheet_name=2,
             header=header_row
         )
-        
-        # Clean up empty rows/columns that sometimes appear
-        df = df.dropna(how='all').dropna(axis=1, how='all')
-        
+
+        # Drop fully empty rows/cols
+        df = df.dropna(how="all").dropna(axis=1, how="all")
+
+        # deal with multiple tables in one sheet, by cutting at the second table marker
+        if "Time period" in df.columns:
+            table_rows = df[df["Time period"].astype(str).str.contains("Table", case=False, na=False)]
+
+            if not table_rows.empty:
+                cut_index = table_rows.index[0]
+                df = df.loc[:cut_index - 1]
+
         print(f"✓ Got {len(df):,} rows × {len(df.columns)} cols")
         return df
-        
+
     except FileNotFoundError:
         print(f"✗ File not found: {data_path}")
         return None
