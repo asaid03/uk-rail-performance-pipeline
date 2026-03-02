@@ -2,9 +2,8 @@
 ORR Data Loader - UK Rail Performance Pipeline
 
 Handles loading those annoying government ODS files.
-Each file has headers in different rows (why??) so we need
-to handle them separately.
-
+- Reads from data/raw/
+- Cleans up empty rows/columns and multiple tables in one sheet 
 """
 
 import pandas as pd
