@@ -43,3 +43,5 @@ jobs:
           curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 \
             'http://127.0.0.1:8000/cancellations/Great%20Britain' > /tmp/rail-result.json
           python -c 'import json; r=json.load(open("/tmp/rail-result.json")); assert r["count"] == 1 and r["data"][0]["cancellation_pct"] == 4'
+          curl --fail --silent --show-error 'http://127.0.0.1:8000/punctuality/Great%20Britain' > /tmp/rail-stops.json
+          python -c 'import json; r=json.load(open("/tmp/rail-stops.json")); assert r["count"] == 1 and r["data"][0]["within_3_min_pct"] == 78.25'

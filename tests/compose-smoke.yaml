@@ -10,6 +10,7 @@ services:
         from contextlib import closing
         from src.database.load import connect, load_snapshot
         sys.path.insert(0, "/fixtures")
-        from test_ingest import sample_row
+        from test_ingest import sample_row, punctuality_row
         with closing(connect()) as conn:
-            load_snapshot(conn, json.dumps([sample_row()]).encode())
+            load_snapshot(conn, json.dumps([sample_row()]).encode(),
+                          json.dumps([punctuality_row()]).encode())
