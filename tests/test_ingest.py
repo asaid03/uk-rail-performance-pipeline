@@ -15,6 +15,17 @@ def sample_row():
     }
 
 
+def punctuality_row():
+    return {
+        "time_period": "Apr 2026 to Mar 2027 (Period 08)",
+        "operator": "Great Britain",
+        "recorded_station_stops": "1000",
+        "on_time_within_59_seconds": "[z]",
+        "time_to_3": "78.25",
+        "time_to_15": "96.40",
+    }
+
+
 class SnapshotTests(unittest.TestCase):
     def test_source_values_survive_parsing(self):
         row = dict(sample_row(), periodic_cancellations_percentage="[z]")

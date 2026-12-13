@@ -10,7 +10,7 @@ from psycopg2 import sql
 
 from src.api.main import cancellations
 from src.database.load import connect, load_snapshot
-from test_ingest import sample_row
+from test_ingest import sample_row, punctuality_row
 
 
 @unittest.skipUnless(os.getenv("RAIL_TEST_POSTGRES") == "1", "requires test PostgreSQL")
@@ -55,6 +55,24 @@ class PostgresTests(unittest.TestCase):
             self.load(dict(sample_row(), periodic_cancellations_percentage="101"))
         self.assertEqual(self.query("SELECT cancellation_pct FROM cancellations"), [(4,)])
         self.assertEqual(self.query("SELECT count(*) FROM cancellation_snapshots"), [(1,)])
+
+    def test_punctuality_revisions_and_atomic_publication(self):
+        payload = json.dumps([sample_row()]).encode()
+        row = punctuality_row()
+        stops = json.dumps([row]).encode()
+        for _ in range(2):
+            load_snapshot(self.conn, payload, stops)
+        self.assertEqual(self.query("SELECT response_body FROM punctuality_snapshots")[0][0].tobytes(), stops)
+        self.assertEqual(self.query("SELECT count(*) FROM punctuality_snapshots"), [(1,)])
+        self.assertEqual(self.query("SELECT recorded_station_stops, on_time_pct FROM punctuality"), [(1000, None)])
+        revised = json.dumps([dict(row, time_to_3="79")]).encode()
+        load_snapshot(self.conn, payload, revised)
+        with self.assertRaises(psycopg2.IntegrityError):
+            load_snapshot(self.conn, json.dumps([dict(sample_row(), number_of_trains_planned="77")]).encode(),
+                          json.dumps([dict(row, time_to_3="101")]).encode())
+        self.assertEqual(self.query("SELECT trains_planned FROM cancellations"), [(100,)])
+        self.assertEqual(self.query("SELECT within_3_min_pct FROM punctuality"), [(79,)])
+        self.assertEqual(self.query("SELECT count(*) FROM punctuality_snapshots"), [(2,)])
 
     def test_api_reads_operator_in_chronological_order(self):
         operator = "Example Rail"

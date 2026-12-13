@@ -16,3 +16,22 @@ CREATE TABLE IF NOT EXISTS cancellations (
     snapshot_digest text NOT NULL REFERENCES cancellation_snapshots(digest),
     PRIMARY KEY (period_start_year, period_number, entity)
 );
+
+CREATE TABLE IF NOT EXISTS punctuality_snapshots (
+    digest text PRIMARY KEY,
+    source_url text NOT NULL,
+    first_loaded_at timestamptz NOT NULL DEFAULT now(),
+    response_body bytea NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS punctuality (
+    period_start_year integer NOT NULL,
+    period_number smallint NOT NULL CHECK (period_number BETWEEN 1 AND 13),
+    entity text NOT NULL,
+    recorded_station_stops bigint CHECK (recorded_station_stops >= 0),
+    on_time_pct numeric CHECK (on_time_pct BETWEEN 0 AND 100),
+    within_3_min_pct numeric CHECK (within_3_min_pct BETWEEN 0 AND 100),
+    within_15_min_pct numeric CHECK (within_15_min_pct BETWEEN 0 AND 100),
+    snapshot_digest text NOT NULL REFERENCES punctuality_snapshots(digest),
+    PRIMARY KEY (period_start_year, period_number, entity)
+);

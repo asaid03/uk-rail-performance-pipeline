@@ -27,3 +27,7 @@ On 13 December 2026 a live GET loaded 2,449 rows into a temporary PostgreSQL 15 
 The local HTTP smoke test returned 200 and 99 records for Northern Trains from that live load. The workflow and both Compose YAML files parsed locally.
 
 The first hosted PostgreSQL job passed. The initial Docker run built the images but its HTTP request encountered a connection reset during startup. The API now has an HTTP health check and CI waits for it before asserting the published fixture response.
+
+## ORR punctuality
+
+The normal refresh now fetches both tables before publishing them together. Failure in either publication rolls back both. Table 3138 uses an `operator` key and counts recorded station stops. PostgreSQL stores the period's stop count and the published 59-second, three-minute and 15-minute percentages; the archived JSON preserves other bands and moving annual measures. The `[z]` marker maps to NULL. Negative or fractional stop counts and percentages outside 0–100 fail validation.
