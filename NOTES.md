@@ -17,3 +17,11 @@ The loader retrieves full JSON from table 3124. Each distinct byte sequence is a
 The key is financial-year start, railway period (1–13) and source entity. Great Britain remains available as the national benchmark. Numeric columns preserve decimal precision. The loader maps the observed marker `[z]` to NULL while retaining its original bytes. Invalid numbers, unsupported periods and out-of-range measures abort publication. Exact equality with a reconstructed weighted score was rejected because ORR publishes rounded components.
 
 The API reads the published cancellation series. This branch covers table 3124; the punctuality and PPM tables remain future work. The earlier Snowflake proposal in the evaluation was superseded by the decision to use PostgreSQL. CI runs integration tests in disposable schemas on PostgreSQL 15. The CI-only trust setting is scoped to the ephemeral runner's loopback port.
+
+## Docker and verification
+
+Compose starts a password-protected PostgreSQL service with a persistent volume, a one-shot ORR loader, and FastAPI after the first successful load. The container build copies only the app and requirements. The Docker CI job uses a fixed offline input to verify the image, connection, load order and HTTP endpoint on a Linux runner.
+
+On 13 December 2026 a live GET loaded 2,449 rows into a temporary PostgreSQL 15 database. All seven Python tests passed with database integration enabled. This Windows host lacked a Docker engine and WSL distribution, so local container startup could not be verified. Hosted CI results are pending publication of this local branch.
+
+The local HTTP smoke test returned 200 and 99 records for Northern Trains from that live load. The workflow and both Compose YAML files parsed locally.
