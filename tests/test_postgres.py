@@ -1,0 +1,77 @@
+import json
+import os
+import unittest
+import uuid
+from unittest.mock import patch
+
+from fastapi import HTTPException
+import psycopg2
+from psycopg2 import sql
+
+from src.api.main import cancellations
+from src.database.load import connect, load_snapshot
+from test_ingest import sample_row
+
+
+@unittest.skipUnless(os.getenv("RAIL_TEST_POSTGRES") == "1", "requires test PostgreSQL")
+class PostgresTests(unittest.TestCase):
+    def setUp(self):
+        self.schema = sql.Identifier("rail_test_" + uuid.uuid4().hex)
+        self.conn = connect()
+        self.addCleanup(self.conn.close)
+        with self.conn, self.conn.cursor() as cur:
+            cur.execute(sql.SQL("CREATE SCHEMA {}").format(self.schema))
+            cur.execute(sql.SQL("SET search_path TO {}").format(self.schema))
+        self.addCleanup(self.drop_schema)
+
+    def drop_schema(self):
+        with self.conn, self.conn.cursor() as cur:
+            cur.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(self.schema))
+
+    def load(self, *rows):
+        return load_snapshot(self.conn, json.dumps(rows).encode())
+
+    def query(self, statement):
+        with self.conn, self.conn.cursor() as cur:
+            cur.execute(statement)
+            return cur.fetchall()
+
+    def test_repeat_and_revised_release(self):
+        original = sample_row()
+        self.load(original)
+        self.load(original)
+        self.assertEqual(self.query("SELECT count(*) FROM cancellation_snapshots"), [(1,)])
+        self.assertEqual(self.query("SELECT count(*) FROM cancellations"), [(1,)])
+        revised = dict(original, periodic_cancellations_percentage="[z]")
+        self.load(revised)
+        self.assertEqual(self.query("SELECT cancellation_pct FROM cancellations"), [(None,)])
+        archived = self.query("SELECT response_body FROM cancellation_snapshots")
+        self.assertCountEqual([json.loads(bytes(row[0])) for row in archived],
+                              [[original], [revised]])
+
+    def test_bad_release_preserves_previous_publication(self):
+        self.load(sample_row())
+        with self.assertRaises(psycopg2.IntegrityError):
+            self.load(dict(sample_row(), periodic_cancellations_percentage="101"))
+        self.assertEqual(self.query("SELECT cancellation_pct FROM cancellations"), [(4,)])
+        self.assertEqual(self.query("SELECT count(*) FROM cancellation_snapshots"), [(1,)])
+
+    def test_api_reads_operator_in_chronological_order(self):
+        operator = "Example Rail"
+        row = dict(sample_row(), national_or_operator=operator)
+        older = dict(row, time_period="Apr 2025 to Mar 2026 (Period 13)")
+        self.load(row, older, sample_row())
+
+        def api_connection():
+            conn = connect()
+            with conn, conn.cursor() as cur:
+                cur.execute(sql.SQL("SET search_path TO {}").format(self.schema))
+            return conn
+
+        with patch("src.api.main.connect", side_effect=api_connection):
+            result = cancellations(operator)
+            self.assertEqual(result["count"], 2)
+            self.assertEqual([r["period_number"] for r in result["data"]], [8, 13])
+            with self.assertRaises(HTTPException) as error:
+                cancellations("missing")
+            self.assertEqual(error.exception.status_code, 404)
