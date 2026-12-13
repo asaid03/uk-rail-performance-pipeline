@@ -39,6 +39,7 @@ jobs:
           trap 'docker compose down -v' EXIT
           docker compose config --quiet
           docker compose up --build -d
+          docker compose up --wait --wait-timeout 60 --no-deps api
           curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 \
             'http://127.0.0.1:8000/cancellations/Great%20Britain' > /tmp/rail-result.json
           python -c 'import json; r=json.load(open("/tmp/rail-result.json")); assert r["count"] == 1 and r["data"][0]["cancellation_pct"] == 4'

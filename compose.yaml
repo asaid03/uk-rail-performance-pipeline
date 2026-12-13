@@ -29,6 +29,11 @@ services:
         condition: service_healthy
   api:
     <<: *app
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/openapi.json', timeout=2).close()"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:

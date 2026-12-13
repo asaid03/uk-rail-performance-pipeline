@@ -25,3 +25,5 @@ Compose starts a password-protected PostgreSQL service with a persistent volume,
 On 13 December 2026 a live GET loaded 2,449 rows into a temporary PostgreSQL 15 database. All seven Python tests passed with database integration enabled. This Windows host lacked a Docker engine and WSL distribution, so local container startup could not be verified. Hosted CI results are pending publication of this local branch.
 
 The local HTTP smoke test returned 200 and 99 records for Northern Trains from that live load. The workflow and both Compose YAML files parsed locally.
+
+The first hosted PostgreSQL job passed. The initial Docker run built the images but its HTTP request encountered a connection reset during startup. The API now has an HTTP health check and CI waits for it before asserting the published fixture response.
