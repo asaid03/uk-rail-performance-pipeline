@@ -1,6 +1,23 @@
 # UK Rail Performance Pipeline — Version 2
 
-A Python pipeline for [ORR cancellation data](https://api.dataportal.orr.gov.uk/api/tables/performance/3124). It archives the full JSON response in PostgreSQL, validates and publishes one row per railway period and entity, and serves the series through FastAPI.
+A Python pipeline for ORR cancellations (3124) and station-stop punctuality (3138). Each refresh archives both JSON responses in PostgreSQL and publishes one row per railway period and entity in each table. FastAPI serves each operator's history at `/cancellations/{operator}` and `/punctuality/{operator}`.
+
+## Did punctuality and cancellations tell the same story in Period 08?
+
+Northern's performance deteriorated on both measures. The share of recorded station stops within three minutes of schedule fell **1.94 percentage points**, while its cancellation rate rose **1.58 points**. Great Britain also deteriorated on both measures. National punctuality fell more sharply, narrowing Northern's punctuality deficit from **8.35 to 6.44 points**. Northern's cancellation rate stayed slightly below the national rate.
+
+| Entity | Within three minutes, 2025/26 → 2026/27 | Change | Cancellation rate, 2025/26 → 2026/27 | Change |
+| --- | ---: | ---: | ---: | ---: |
+| Northern Trains | 73.01% → 71.07% | −1.94 pp | 2.96% → 4.54% | +1.58 pp |
+| Great Britain | 81.36% → 77.51% | −3.85 pp | 3.61% → 4.59% | +0.98 pp |
+
+Period 08 covered 12 October–8 November 2025 and 18 October–14 November 2026. Punctuality counts recorded station stops; cancellations use planned trains. Great Britain includes Northern. The comparison uses the published period percentages in the 13 December 2026 snapshots. [ORR punctuality](https://api.dataportal.orr.gov.uk/api/tables/performance/3138) · [ORR cancellations](https://api.dataportal.orr.gov.uk/api/tables/performance/3124)
+
+Reproduce the four rows and year-on-year changes with [the comparison query](sql/period_08_performance.sql). From PowerShell with Compose running:
+
+```powershell
+Get-Content -Raw sql/period_08_performance.sql | docker compose exec -T db psql -U rail -d rail -v ON_ERROR_STOP=1
+```
 
 ## Run with Docker Compose
 

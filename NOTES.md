@@ -31,3 +31,5 @@ The first hosted PostgreSQL job passed. The initial Docker run built the images 
 ## ORR punctuality
 
 The normal refresh now fetches both tables before publishing them together. Failure in either publication rolls back both. Table 3138 uses an `operator` key and counts recorded station stops. PostgreSQL stores the period's stop count and the published 59-second, three-minute and 15-minute percentages; the archived JSON preserves other bands and moving annual measures. The `[z]` marker maps to NULL. Negative or fractional stop counts and percentages outside 0–100 fail validation.
+
+For the Period 08 comparison we chose ORR's three-minute measure and joined the published percentages by financial year, period and entity. Great Britain serves as an inclusive benchmark. A fall in punctuality and a rise in cancellations both indicate deterioration. These two annual observations do not establish a causal link.
