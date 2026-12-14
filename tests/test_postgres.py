@@ -130,3 +130,11 @@ class PostgresTests(unittest.TestCase):
         self.assertEqual(max(row[1] for row in annual), 2025)
         last = next(row for row in annual if row[:2] == ("Northern Trains", 2025))
         self.assertEqual(last[-2:], (Decimal("3.53"), Decimal("78.50")))
+
+    def test_truncated_live_history_preserves_previous_periods(self):
+        row = sample_row()
+        older = dict(row, time_period="Apr 2026 to Mar 2027 (Period 07)")
+        load_snapshot(self.conn, json.dumps([row, older]).encode(), live=True)
+        with self.assertRaisesRegex(ValueError, "previously published periods"):
+            load_snapshot(self.conn, json.dumps([row]).encode(), live=True)
+        self.assertEqual(self.query("SELECT count(*) FROM cancellations"), [(2,)])

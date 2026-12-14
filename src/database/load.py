@@ -1,4 +1,4 @@
-"""Publish ORR cancellation and punctuality snapshots in PostgreSQL."""
+"""Publish cancellation, station punctuality and destination performance snapshots."""
 
 import argparse
 import hashlib
@@ -70,7 +70,25 @@ def publication_rows(payload, entity_field, measures):
     return digest, values
 
 
-def load_snapshot(conn, payload, punctuality_payload=None, ppm_payload=None):
+def check_live_coverage(cur, table, values, entity_index):
+    """Reject missing national benchmarks, period gaps or lost historical periods."""
+    from psycopg2 import sql
+
+    periods = {(row[0], row[1]) for row in values}
+    national = {(row[0], row[1]) for row in values if row[entity_index] == "Great Britain"}
+    if national != periods:
+        raise ValueError(f"{table} is missing its Great Britain benchmark in some periods")
+    ordinals = [year * 13 + period for year, period in periods]
+    if max(ordinals) - min(ordinals) + 1 != len(periods):
+        raise ValueError(f"{table} contains a gap in railway periods")
+    cur.execute(sql.SQL("SELECT DISTINCT period_start_year, period_number FROM {}")
+                .format(sql.Identifier(table)))
+    missing = set(cur.fetchall()) - periods
+    if missing:
+        raise ValueError(f"{table} would lose {len(missing)} previously published periods")
+
+
+def load_snapshot(conn, payload, punctuality_payload=None, ppm_payload=None, *, live=False):
     digest, values = publication_rows(payload, "national_or_operator", MEASURES)
     if punctuality_payload is not None:
         punctuality_digest, stop_rows = publication_rows(
@@ -86,6 +104,12 @@ def load_snapshot(conn, payload, punctuality_payload=None, ppm_payload=None):
         # Serialize full replacements, including first-run schema creation.
         cur.execute("SELECT pg_advisory_xact_lock(3124)")
         cur.execute(SCHEMA.read_text(encoding="utf-8"))
+        if live:
+            check_live_coverage(cur, "cancellations", values, 2)
+            if punctuality_payload is not None:
+                check_live_coverage(cur, "punctuality", stop_rows, 2)
+            if ppm_payload is not None:
+                check_live_coverage(cur, "ppm", ppm_values, 3)
         cur.execute(
             "INSERT INTO cancellation_snapshots (digest, source_url, response_body) "
             "VALUES (%s, %s, %s) ON CONFLICT (digest) DO NOTHING",
@@ -131,15 +155,25 @@ def main():
     parser.add_argument("--snapshot-dir", type=Path,
                         help="Load saved, checksummed ORR responses instead of calling the API")
     args = parser.parse_args()
-    if args.snapshot_dir:
-        payload, punctuality_payload, ppm_payload = read_bundle(args.snapshot_dir)
-    else:
-        payload = fetch_snapshot()
-        punctuality_payload = fetch_snapshot(PUNCTUALITY_URL)
-        ppm_payload = fetch_snapshot(PPM_URL)
     with closing(connect()) as conn:
-        count = load_snapshot(conn, payload, punctuality_payload, ppm_payload)
-    print(f"Published ORR 3124 ({count} rows), 3138 and 3114a")
+        # Acquire before fetching, so a slower older request cannot supersede a newer one.
+        # Session close releases this lock even when the source or publication fails.
+        with conn, conn.cursor() as cur:
+            cur.execute("SELECT pg_try_advisory_lock(3124)")
+            if not cur.fetchone()[0]:
+                raise RuntimeError("Another refresh is active; try again after it completes")
+        if args.snapshot_dir:
+            responses = read_bundle(args.snapshot_dir)
+        else:
+            responses = [fetch_snapshot(url) for url in (SOURCE_URL, PUNCTUALITY_URL, PPM_URL)]
+        load_snapshot(conn, *responses, live=args.snapshot_dir is None)
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT (SELECT count(*) FROM cancellations), (SELECT count(*) FROM punctuality),
+                       (SELECT count(*) FROM ppm)
+            """)
+            counts = cur.fetchone()
+    print("Published {} cancellation, {} punctuality and {} PPM observations".format(*counts))
 
 
 if __name__ == "__main__":

@@ -1,6 +1,10 @@
 """Read complete ORR railway-period snapshots."""
 
 import json
+import logging
+import time
+from http.client import IncompleteRead
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 SOURCE_URL = "https://api.dataportal.orr.gov.uk/api/tables/performance/3124"
@@ -32,5 +36,26 @@ def parse_snapshot(payload, required=REQUIRED, entity_field="national_or_operato
 
 def fetch_snapshot(url=SOURCE_URL):
     request = Request(url, headers={"Accept": "application/json"})
-    with urlopen(request, timeout=30) as response:
-        return response.read()
+    for attempt in range(1, 4):
+        try:
+            with urlopen(request, timeout=30) as response:
+                return response.read()
+        except HTTPError as error:
+            if error.fp is not None:
+                error.close()
+            if error.code not in {429, 500, 502, 503, 504} or attempt == 3:
+                raise
+            delay = 2 ** (attempt - 1)
+            retry_after = error.headers.get("Retry-After")
+            if retry_after:
+                # For a long delay or an HTTP-date, defer to the next manual refresh.
+                if not retry_after.isdecimal() or int(retry_after) > 30:
+                    raise
+                delay = max(delay, int(retry_after))
+        except (URLError, TimeoutError, IncompleteRead, ConnectionError):
+            if attempt == 3:
+                raise
+            delay = 2 ** (attempt - 1)
+        logging.getLogger(__name__).warning(
+            "Retrying %s after attempt %d in %ds", url, attempt, delay)
+        time.sleep(delay)
