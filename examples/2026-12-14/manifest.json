@@ -1,0 +1,20 @@
+{
+  "3124": {
+    "url": "https://api.dataportal.orr.gov.uk/api/tables/performance/3124",
+    "sha256": "3d5f4b57f2d85c9d7c18f9182ce04df0b70a701b3bfc7fef23aac0952383e003",
+    "rows": 2449,
+    "retrieved_utc": "2026-12-14T02:17:44+00:00"
+  },
+  "3138": {
+    "url": "https://api.dataportal.orr.gov.uk/api/tables/performance/3138",
+    "sha256": "cc15d604c1d724f4b5c1fba383755356a99e597099ffaa808b9e0b396e512199",
+    "rows": 3997,
+    "retrieved_utc": "2026-12-14T02:17:46+00:00"
+  },
+  "3114a": {
+    "url": "https://api.dataportal.orr.gov.uk/api/tables/performance/3114a",
+    "sha256": "b79cbf30a6d1845ccd7411092ebb6b22a55289f22308a9006902c8b4c4bdec99",
+    "rows": 99,
+    "retrieved_utc": "2026-12-14T02:17:47+00:00"
+  }
+}

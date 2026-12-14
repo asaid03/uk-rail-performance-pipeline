@@ -3,5 +3,7 @@
 !requirements.txt
 !src/
 !src/**
+!examples/
+!examples/**
 **/__pycache__/
 **/*.pyc

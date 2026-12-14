@@ -1,5 +1,6 @@
 """Publish ORR cancellation and punctuality snapshots in PostgreSQL."""
 
+import argparse
 import hashlib
 import os
 import re
@@ -12,6 +13,7 @@ from psycopg2.extras import execute_values
 
 from src.data_processing.ingest import PPM_URL, SOURCE_URL, PUNCTUALITY_URL, fetch_snapshot, parse_snapshot
 from src.data_processing.ppm import observations
+from src.data_processing.replay import read_bundle
 
 SCHEMA = Path(__file__).with_name("schema.sql")
 PERIOD = re.compile(r"Apr (\d{4}) to Mar (\d{4}) \(Period (\d{2})\)")
@@ -125,9 +127,16 @@ def load_snapshot(conn, payload, punctuality_payload=None, ppm_payload=None):
 
 
 def main():
-    payload = fetch_snapshot()
-    punctuality_payload = fetch_snapshot(PUNCTUALITY_URL)
-    ppm_payload = fetch_snapshot(PPM_URL)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--snapshot-dir", type=Path,
+                        help="Load saved, checksummed ORR responses instead of calling the API")
+    args = parser.parse_args()
+    if args.snapshot_dir:
+        payload, punctuality_payload, ppm_payload = read_bundle(args.snapshot_dir)
+    else:
+        payload = fetch_snapshot()
+        punctuality_payload = fetch_snapshot(PUNCTUALITY_URL)
+        ppm_payload = fetch_snapshot(PPM_URL)
     with closing(connect()) as conn:
         count = load_snapshot(conn, payload, punctuality_payload, ppm_payload)
     print(f"Published ORR 3124 ({count} rows), 3138 and 3114a")
