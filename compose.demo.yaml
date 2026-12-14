@@ -1,0 +1,3 @@
+services:
+  ingest:
+    command: ["python", "-m", "src.database.load", "--snapshot-dir", "examples/2026-12-14"]

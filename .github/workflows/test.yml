@@ -1,0 +1,52 @@
+name: Rail pipeline tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGDATABASE: postgres
+      RAIL_TEST_POSTGRES: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check container startup and API response
+        env:
+          COMPOSE_FILE: compose.yaml:tests/compose-smoke.yaml
+        run: |
+          export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+          trap 'docker compose down -v' EXIT
+          docker compose config --quiet
+          docker compose up --build -d
+          docker compose up --wait --wait-timeout 60 --no-deps api
+          curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 \
+            'http://127.0.0.1:8000/cancellations/Great%20Britain' > /tmp/rail-result.json
+          python -c 'import json; r=json.load(open("/tmp/rail-result.json")); assert r["count"] == 1 and r["data"][0]["cancellation_pct"] == 4'
+          curl --fail --silent --show-error 'http://127.0.0.1:8000/punctuality/Great%20Britain' > /tmp/rail-stops.json
+          python -c 'import json; r=json.load(open("/tmp/rail-stops.json")); assert r["count"] == 1 and r["data"][0]["within_3_min_pct"] == 78.25'
+          docker compose run --rm ingest python -m src.database.load --snapshot-dir examples/2026-12-14
+          curl --fail --silent --show-error 'http://127.0.0.1:8000/ppm/Northern%20Trains' > /tmp/rail-ppm.json
+          python -c 'import json; rows=json.load(open("/tmp/rail-ppm.json"))["data"]; assert next(r for r in rows if (r["period_start_year"], r["period_number"]) == (2026, 8))["ppm_pct"] == 72.90'
+          curl --fail --silent --show-error 'http://127.0.0.1:8000/operators' > /tmp/rail-operators.json
+          python -c 'import json; ops=json.load(open("/tmp/rail-operators.json")); assert len(ops) == 25 and "Northern Trains" in ops and "Great Britain" not in ops'
