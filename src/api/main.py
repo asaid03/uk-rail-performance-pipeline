@@ -28,6 +28,15 @@ def punctuality(operator: str):
     """)
 
 
+@app.get("/ppm/{operator}")
+def ppm(operator: str):
+    return operator_series(operator, """
+        SELECT period_start_year, period_number, entity_level, ppm_pct
+        FROM ppm WHERE entity = %s
+        ORDER BY period_start_year DESC, period_number DESC
+    """)
+
+
 def operator_series(operator, query):
     with closing(connect()) as conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
         cur.execute(query, (operator,))

@@ -11,6 +11,7 @@ from psycopg2 import sql
 from src.api.main import cancellations
 from src.database.load import connect, load_snapshot
 from test_ingest import sample_row, punctuality_row
+from test_ppm import ppm_row
 
 
 @unittest.skipUnless(os.getenv("RAIL_TEST_POSTGRES") == "1", "requires test PostgreSQL")
@@ -93,3 +94,17 @@ class PostgresTests(unittest.TestCase):
             with self.assertRaises(HTTPException) as error:
                 cancellations("missing")
             self.assertEqual(error.exception.status_code, 404)
+
+    def test_ppm_failure_rolls_back_all_three_tables(self):
+        payload = json.dumps([sample_row()]).encode()
+        stops = json.dumps([punctuality_row()]).encode()
+        ppm = json.dumps([ppm_row()]).encode()
+        load_snapshot(self.conn, payload, stops, ppm)
+        with self.assertRaises(psycopg2.IntegrityError):
+            load_snapshot(self.conn, json.dumps([dict(sample_row(), number_of_trains_planned="90")]).encode(),
+                          json.dumps([dict(punctuality_row(), time_to_3="72")]).encode(),
+                          json.dumps([dict(ppm_row(), national_great_britain="101")]).encode())
+        self.assertEqual(self.query("SELECT trains_planned FROM cancellations"), [(100,)])
+        self.assertEqual(self.query("SELECT recorded_station_stops, within_3_min_pct FROM punctuality"), [(1000, 78.25)])
+        self.assertEqual(self.query("SELECT count(*) FROM ppm WHERE ppm_pct IS NULL"), [(29,)])
+        self.assertEqual(self.query("SELECT count(*) FROM ppm_snapshots"), [(1,)])

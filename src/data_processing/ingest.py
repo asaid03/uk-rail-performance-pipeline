@@ -5,6 +5,7 @@ from urllib.request import Request, urlopen
 
 SOURCE_URL = "https://api.dataportal.orr.gov.uk/api/tables/performance/3124"
 PUNCTUALITY_URL = "https://api.dataportal.orr.gov.uk/api/tables/performance/3138"
+PPM_URL = "https://api.dataportal.orr.gov.uk/api/tables/performance/3114a"
 REQUIRED = {
     "time_period", "national_or_operator", "number_of_trains_planned",
     "number_of_trains_part_cancelled", "number_of_trains_full_cancelled",

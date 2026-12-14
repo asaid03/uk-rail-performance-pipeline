@@ -24,6 +24,23 @@ CREATE TABLE IF NOT EXISTS punctuality_snapshots (
     response_body bytea NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS ppm_snapshots (
+    digest text PRIMARY KEY,
+    source_url text NOT NULL,
+    first_loaded_at timestamptz NOT NULL DEFAULT now(),
+    response_body bytea NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS ppm (
+    period_start_year integer NOT NULL,
+    period_number smallint NOT NULL CHECK (period_number BETWEEN 1 AND 13),
+    entity_level text NOT NULL CHECK (entity_level IN ('operator', 'national', 'geography', 'sector')),
+    entity text NOT NULL,
+    ppm_pct numeric CHECK (ppm_pct BETWEEN 0 AND 100),
+    snapshot_digest text NOT NULL REFERENCES ppm_snapshots(digest),
+    PRIMARY KEY (period_start_year, period_number, entity_level, entity)
+);
+
 CREATE TABLE IF NOT EXISTS punctuality (
     period_start_year integer NOT NULL,
     period_number smallint NOT NULL CHECK (period_number BETWEEN 1 AND 13),
