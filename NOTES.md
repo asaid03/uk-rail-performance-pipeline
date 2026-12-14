@@ -1,37 +1,30 @@
-# Implementation notes
+# Findings and engineering notes
 
-Started from the v2 branch. It contained a project skeleton and an empty local ingestion file. The source for this iteration is ORR cancellations table 3124.
+## What the data showed
 
-## Tests
+Northern's Period 08 cancellation rate rose **1.58 percentage points** year on year. Its three-minute station punctuality fell **1.94 points**, and its Public Performance Measure fell **4.75 points**. Of 24 operators with complete paired cancellation and punctuality measures, 18 deteriorated on both. Across the last two complete financial years, Northern's estimated cancellation rate *improved* from 5.84% to 3.53%. Each comparison answers a different time-scale question. [Analysis, counts, chart and SQL](docs/findings.md).
 
-The first tests cover the raw JSON contract, missing keys, duplicate operator-period records and preservation of source markers. They run offline with Python's unittest. The HTTP reader uses the standard library to avoid an extra dependency.
+## Source and storage choices
 
-## GitHub Actions
+The v1 project read quarterly spreadsheets into SQLite. V2 fetches period-level JSON from three ORR endpoints. The live audit identified numerical filtering that behaved like text comparison and a CSV download that returned error text with HTTP 200. Full JSON downloads, explicit conversion and validation in Python give reproducible inputs. [Source audit](docs/v2-api-evaluation.md).
 
-Every push and pull request runs the same test discovery command on Python 3.11. The workflow only needs read access. Hosted execution requires the branch to be published.
+PostgreSQL runs locally, in Docker and in CI. Each raw table uniquely identifies an original response by SHA-256 and stores the bytes, source URL and first load timestamp. Each published row points back to its source digest. PostgreSQL NUMERIC preserves the source decimal precision. The three small tables fit in memory. A full transactional replacement keeps removed records and historical revisions consistent. The limited data volume does not warrant distributed processing or a paid warehouse.
 
-## PostgreSQL
+The Python process takes a session advisory lock before acquisition. A concurrent CLI refresh exits, allowing the first to finish. The publication transaction uses the same lock key to serialize lower-level loaders. Raw archives and facts commit together. Identical bytes reuse their archive entry. A repeated release reproduces the same data, although publishing still rewrites the current fact rows.
 
-The loader retrieves full JSON from table 3124. Each distinct byte sequence is archived once with its SHA-256, URL and first load time. A transaction replaces the published records so historical revisions and removed rows are reflected together. PostgreSQL serializes writers with a transaction advisory lock. With overlapping requests, the last successful writer publishes its response.
+## Data quality and modelling choices
 
-The key is financial-year start, railway period (1–13) and source entity. Great Britain remains available as the national benchmark. Numeric columns preserve decimal precision. The loader maps the observed marker `[z]` to NULL while retaining its original bytes. Invalid numbers, unsupported periods and out-of-range measures abort publication. Exact equality with a reconstructed weighted score was rejected because ORR publishes rounded components.
+- **Reporting time.** The key includes financial-year start and railway period 1–13. Period 08 compares the eighth railway period in each year. Boundary dates follow ORR's railway calendar.
+- **Entities.** Great Britain is a benchmark that includes Northern. Operator rankings exclude it. The PPM source has 31 entity columns. An explicit mapping prevents an England and Wales or sector aggregate from entering an operator ranking. An unknown PPM column stops publication until classified.
+- **Bad inputs.** Empty payloads, duplicate source keys, missing required fields, unparseable or nonfinite numbers, invalid periods and percentages outside 0–100 fail the load. Raw JSON retains `[z]`; typed measures use NULL. The supported missing-value vocabulary is deliberately small so new source markers receive review.
+- **Coverage.** Live refreshes check for missing national benchmarks, gaps in the expected period sequence and previously published periods disappearing. Operators can enter and leave the service. The checks do not prove that every historical operator row is present. Replay permits earlier archived history deliberately.
+- **Weighted figures.** An annual rate weights periods by the appropriate denominator. Small differences between the source weighted cancellation count and the reconstructed value make exact equality inappropriate. Annual estimates are labelled. PPM lacks count denominators in 3114a; the case study compares its published period percentages.
+- **Source revisions.** The bundled capture freezes the evidence for this report. The three API downloads are separate requests. The database publishes them atomically, but ORR does not provide a shared release identifier across the three responses.
 
-The API reads the published cancellation series. This branch covers table 3124; the punctuality and PPM tables remain future work. The earlier Snowflake proposal in the evaluation was superseded by the decision to use PostgreSQL. CI runs integration tests in disposable schemas on PostgreSQL 15. The CI-only trust setting is scoped to the ephemeral runner's loopback port.
+## Verification and scope
 
-## Docker and verification
+The offline example exercises the same publication code as the live API. CI covers HTTP failures, duplicate records, numeric validation, real PostgreSQL rollback and repeat loads, all three SQL findings, and API responses in a built container. The source capture and the tests have different jobs: the capture fixes the reported results, while synthetic fixtures deliberately trigger edge cases.
 
-Compose starts a password-protected PostgreSQL service with a persistent volume, a one-shot ORR loader, and FastAPI after the first successful load. The container build copies only the app and requirements. The Docker CI job uses a fixed offline input to verify the image, connection, load order and HTTP endpoint on a Linux runner.
+This release is designed for a local portfolio demonstration. A refresh is manual. An unattended deployment would need a persistent database, database backups, a scheduler, restricted service accounts and monitoring. The local Compose database is private to the container network and the HTTP port binds to loopback. The demo uses one database account; production access control is outside the scope of these results.
 
-On 13 December 2026 a live GET loaded 2,449 rows into a temporary PostgreSQL 15 database. All seven Python tests passed with database integration enabled. This Windows host lacked a Docker engine and WSL distribution, so local container startup could not be verified. Hosted CI results are pending publication of this local branch.
-
-The local HTTP smoke test returned 200 and 99 records for Northern Trains from that live load. The workflow and both Compose YAML files parsed locally.
-
-The first hosted PostgreSQL job passed. The initial Docker run built the images but its HTTP request encountered a connection reset during startup. The API now has an HTTP health check and CI waits for it before asserting the published fixture response.
-
-## ORR punctuality
-
-The normal refresh now fetches both tables before publishing them together. Failure in either publication rolls back both. Table 3138 uses an `operator` key and counts recorded station stops. PostgreSQL stores the period's stop count and the published 59-second, three-minute and 15-minute percentages; the archived JSON preserves other bands and moving annual measures. The `[z]` marker maps to NULL. Negative or fractional stop counts and percentages outside 0–100 fail validation.
-
-For the Period 08 comparison we chose ORR's three-minute measure and joined the published percentages by financial year, period and entity. Great Britain serves as an inclusive benchmark. A fall in punctuality and a rise in cancellations both indicate deterioration. These two annual observations do not establish a causal link.
-
-PPM (3114a) completes the three-source refresh. One source row contains one period and 31 entity columns. An explicit map preserves national, geographic, sector and operator identities and rejects newly introduced columns until classified. Its raw bytes and published percentages share the same transaction as cancellations and punctuality.
+Quarterly statistics, train-level journeys and passenger counts have different reporting grains. A new question about individual routes or passenger impact would require another source. The case study describes association and leaves causes open.

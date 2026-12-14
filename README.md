@@ -1,71 +1,99 @@
-# UK Rail Performance Pipeline — Version 2
+# Great Britain rail performance pipeline
 
-A Python pipeline for ORR cancellations (3124) and station-stop punctuality (3138). Each refresh archives both JSON responses in PostgreSQL and publishes one row per railway period and entity in each table. FastAPI serves each operator's history at `/cancellations/{operator}` and `/punctuality/{operator}`.
+How much did Northern Trains' reliability change in a year, and did the same thing happen across Great Britain? This project uses three Office of Rail and Road (ORR) datasets to follow planned trains, recorded station stops and destination arrivals through a Python, PostgreSQL and FastAPI pipeline.
 
-## Did punctuality and cancellations tell the same story in Period 08?
+**In Period 08, Northern went from 77.65% to 72.90% of planned trains meeting the Public Performance Measure.** Its cancellation rate also rose. Yet its three-minute station punctuality moved *closer* to the national benchmark because Great Britain's result fell faster.
 
-Northern's performance deteriorated on both measures. The share of recorded station stops within three minutes of schedule fell **1.94 percentage points**, while its cancellation rate rose **1.58 points**. Great Britain also deteriorated on both measures. National punctuality fell more sharply, narrowing Northern's punctuality deficit from **8.35 to 6.44 points**. Northern's cancellation rate stayed slightly below the national rate.
+| Period 08, 2025/26 → 2026/27 | Northern Trains | Great Britain |
+| --- | ---: | ---: |
+| Weighted cancellation rate | 2.96% → 4.54% | 3.61% → 4.59% |
+| Recorded stops within three minutes | 73.01% → 71.07% | 81.36% → 77.51% |
+| Public Performance Measure | 77.65% → 72.90% | 82.89% → 78.11% |
 
-| Entity | Within three minutes, 2025/26 → 2026/27 | Change | Cancellation rate, 2025/26 → 2026/27 | Change |
-| --- | ---: | ---: | ---: | ---: |
-| Northern Trains | 73.01% → 71.07% | −1.94 pp | 2.96% → 4.54% | +1.58 pp |
-| Great Britain | 81.36% → 77.51% | −3.85 pp | 3.61% → 4.59% | +0.98 pp |
+The annual history gives a different perspective. Northern's estimated cancellation rate fell from 5.84% to 3.53% in the last complete financial year. [Read the findings, comparisons across operators and limitations](docs/findings.md).
 
-Period 08 covered 12 October–8 November 2025 and 18 October–14 November 2026. Punctuality counts recorded station stops; cancellations use planned trains. Great Britain includes Northern. The comparison uses the published period percentages in the 13 December 2026 snapshots. [ORR punctuality](https://api.dataportal.orr.gov.uk/api/tables/performance/3138) · [ORR cancellations](https://api.dataportal.orr.gov.uk/api/tables/performance/3124)
+![Northern and Great Britain annual cancellation rates and three-minute station punctuality, 2019/20 to 2025/26](docs/annual-performance.png)
 
-Reproduce the four rows and year-on-year changes with [the comparison query](sql/period_08_performance.sql). From PowerShell with Compose running:
+## Run the published analysis
+
+Clone the **v2** branch. From the repository root, use Docker with Compose v2. The first build needs internet access for the images and dependencies. The demo then loads the bundled, checksummed data without contacting ORR. A live refresh is available separately.
+
+```sh
+git clone --branch v2 https://github.com/asaid03/uk-rail-performance-pipeline.git
+cd uk-rail-performance-pipeline
+```
+
+Set a local PostgreSQL password once. Keep it with the database volume. In PowerShell:
 
 ```powershell
-Get-Content -Raw sql/period_08_performance.sql | docker compose exec -T db psql -U rail -d rail -v ON_ERROR_STOP=1
+if (!(Test-Path .env)) { Set-Content -Encoding ascii .env ("POSTGRES_PASSWORD=" + [guid]::NewGuid().ToString("N")) }
 ```
 
-## Run with Docker Compose
+On macOS or Linux:
 
-From PowerShell, create a local password for this database on first setup and start the services. Keep the same password when reusing the database volume. The generated `.env` is ignored by Git.
+```sh
+test -e .env || (umask 077 && printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env)
+```
 
-~~~powershell
-if (!(Test-Path .env)) { Set-Content -Encoding ascii .env ("POSTGRES_PASSWORD=" + [guid]::NewGuid().ToString("N")) }
-docker compose up --build -d
-~~~
+Start the demo in either shell:
 
-Open [API documentation](http://localhost:8000/docs) or [Northern Trains cancellations](http://localhost:8000/cancellations/Northern%20Trains). Startup waits for PostgreSQL and the initial API pull. Inspect ingestion with `docker compose logs ingest`. Refresh with `docker compose run --rm ingest`. Stop with `docker compose down`; the named volume retains the data.
+```sh
+docker compose -f compose.yaml -f compose.demo.yaml up --build -d
+```
 
-## Run locally
+Open [interactive API docs](http://localhost:8000/docs) or [Northern's PPM series](http://localhost:8000/ppm/Northern%20Trains). Each endpoint returns the entity, observation count and railway periods ordered newest first. A successful demo load publishes **2,449 cancellation, 3,997 punctuality and 3,069 PPM observations**.
 
-Use Python 3.11 and PostgreSQL 15. Install `requirements.txt` and set `DATABASE_URL` or the standard PostgreSQL connection variables for a database where your user can create tables. Run `python -m src.database.load`, then `python -m uvicorn src.api.main:app`.
+To reproduce the headline table from PowerShell:
 
-Run `python -m unittest discover -s tests -v`. To include database integration tests, point the connection at a test database and set `RAIL_TEST_POSTGRES=1`. CI enables these tests and starts the Compose stack with a small local fixture. See [implementation notes](NOTES.md) for assumptions and verification.
+```powershell
+Get-Content -Raw sql/three_measure_comparison.sql | docker compose exec -T db psql -U rail -d rail -v ON_ERROR_STOP=1
+```
 
-## Data
+On macOS or Linux:
 
-Quarterly reference spreadsheets can be kept in `data/raw/v2/`. The v2 loader pulls the four-week railway-period API data directly. Old source files and generated data have been removed.
+```sh
+docker compose exec -T db psql -U rail -d rail -v ON_ERROR_STOP=1 < sql/three_measure_comparison.sql
+```
 
-Version 1 remains available on the `main` branch.
+For the newest available data, run `docker compose run --rm ingest`. To return to the published analysis, run `docker compose run --rm ingest python -m src.database.load --snapshot-dir examples/2026-12-14`. Stop with `docker compose down`. The named volume preserves PostgreSQL data between runs.
 
-## Did Northern Trains improve in Period 08?
+## How the pipeline works
 
-Northern's cancellation rate rose from **2.96% to 4.54%**, a deterioration of **1.58 percentage points**. The Great Britain rate rose by **0.98 percentage points**. Northern still had a lower rate, but its advantage narrowed from **0.65 to 0.05 percentage points**.
+```mermaid
+flowchart LR
+    A["ORR API · 3124 / 3138 / 3114a"] --> C["Python: validate and normalise"]
+    B["Dated JSON + SHA-256 manifest"] --> C
+    C --> D["PostgreSQL transaction"]
+    D --> E["Raw responses by content hash"]
+    D --> F["Period and entity tables"]
+    F --> G["FastAPI operator history"]
+    F --> H["SQL case study"]
+```
 
-| Period 08 | Entity | Trains planned | Part cancellations | Full cancellations | ORR cancellation rate |
-| --- | --- | ---: | ---: | ---: | ---: |
-| 2025/26 | Northern Trains | 67,672 | 1,325 | 1,343 | 2.96% |
-| 2025/26 | Great Britain | 591,601 | 13,733 | 14,503 | 3.61% |
-| 2026/27 | Northern Trains | 69,909 | 1,997 | 2,175 | 4.54% |
-| 2026/27 | Great Britain | 593,179 | 17,770 | 18,317 | 4.59% |
+| Source | What one published row measures | History in the example |
+| --- | --- | --- |
+| 3124 · cancellations | Planned trains, full and part cancellations, published rate for an entity and period | 2019/20 P01–2026/27 P08 |
+| 3138 · punctuality | Recorded station stops and three punctuality thresholds for an entity and period | 2014/15 P01–2026/27 P08 |
+| 3114a · PPM | Percentage meeting the destination-arrival measure for an operator, nation, geography or sector and period | 2019/20 P01–2026/27 P08 |
 
-The comparison covers 12 October–8 November 2025 and 18 October–14 November 2026. Great Britain includes Northern. ORR counts a full cancellation as one and a part cancellation as half when calculating the rate. Figures use the published percentages from the 13 December 2026 snapshot. [ORR table 3124](https://api.dataportal.orr.gov.uk/api/tables/performance/3124) · [Railway period dates](https://dataportal.orr.gov.uk/media/2250/railway-period-dates.ods)
+A release can revise historical figures. Fetching these small tables in full lets the loader capture those revisions. Each metric row points to its raw source digest. PostgreSQL publishes the three tables in one transaction, so an invalid percentage in the final table also rolls back the first two. A session lock coordinates concurrent refreshes. [Implementation decisions and known limits](NOTES.md).
 
-Run this query against the populated PostgreSQL `cancellations` table from [the v2 pipeline](https://github.com/asaid03/uk-rail-performance-pipeline/pull/1). The final column measures the year-on-year change in percentage points for each entity.
+## Explore and verify
+
+For a first SQL query, compare Northern's service volume with the published national benchmark in the two reporting periods:
 
 ```sql
-SELECT period_start_year, entity, trains_planned, part_cancelled, full_cancelled,
-       cancellation_pct,
-       cancellation_pct - LAG(cancellation_pct) OVER (
-           PARTITION BY entity ORDER BY period_start_year
-       ) AS change_pp
+SELECT period_start_year, entity, trains_planned, part_cancelled, full_cancelled, cancellation_pct
 FROM cancellations
-WHERE period_number = 8
-  AND period_start_year IN (2025, 2026)
+WHERE period_start_year IN (2025, 2026) AND period_number = 8
   AND entity IN ('Northern Trains', 'Great Britain')
-ORDER BY period_start_year, entity DESC;
+ORDER BY period_start_year, entity;
 ```
+
+- [Findings and analysis SQL](docs/findings.md) — Northern versus Great Britain, full-year trends and a matched panel of operators.
+- [Field guide](docs/v2-source-investigation.md) — keys, reporting levels, units and missing values.
+- [Runbook](docs/runbook.md) — local Python setup, test database, refresh failures and raw-data inspection.
+- [Source evaluation](docs/v2-api-evaluation.md) — observed API filtering and CSV behaviour that informed the ingestion design.
+- [GitHub Actions](https://github.com/asaid03/uk-rail-performance-pipeline/actions/workflows/test.yml?query=branch%3Av2) — PostgreSQL integration tests, analytical regression checks and a Docker HTTP smoke test.
+
+Data comes from the Office of Rail and Road. [Snapshot dates, checksums and attribution](examples/README.md).
