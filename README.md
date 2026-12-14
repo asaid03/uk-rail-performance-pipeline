@@ -4,7 +4,15 @@ This Python pipeline tracks cancellations, station punctuality and destination a
 
 **Across operators, the decline was widespread.** Comparing the four-week autumn reporting period (Period 08) in 2025 and 2026, **18 of the 24 operators** with cancellation and punctuality rates available in both periods had more cancellations as a share of planned trains *and* a smaller share of recorded stops within three minutes of schedule. [See the matched-operator SQL](sql/operator_breadth.sql).
 
-**Northern Trains is the case study.** Its three-minute punctuality fell 1.94 percentage points, but its gap to Great Britain narrowed because the national figure fell 3.85 points. Great Britain includes Northern. The Public Performance Measure (PPM) counts planned trains that made all booked stops and met the arrival-time threshold at their destination.
+**Who moved most?** Heathrow Express, Merseyrail and South Western Railway were the only operators to improve on all three measures. Hull Trains cut its cancellation rate the most, yet its three-minute punctuality fell 8.69 percentage points. The table ranks year-on-year changes in the published rates. [Starting rates, service volumes and full ranking SQL](docs/findings.md#which-operators-moved-most).
+
+| Measure | Largest improvement | Largest deterioration |
+| --- | --- | --- |
+| Cancellation rate | Hull Trains −1.06 pp | Lumo (East Coast) +6.08 pp |
+| Three-minute punctuality | Heathrow Express +1.00 pp | Caledonian Sleeper −23.16 pp |
+| Public Performance Measure (PPM) | Merseyrail +0.92 pp | Grand Central −23.58 pp |
+
+**Northern Trains is the case study.** Its three-minute punctuality fell 1.94 percentage points, but its gap to Great Britain narrowed because the national figure fell 3.85 points. Great Britain includes Northern. PPM counts planned trains that made all booked stops and met the arrival-time threshold at their destination.
 
 | Period 08, 2025/26 → 2026/27 | Northern Trains | Great Britain |
 | --- | ---: | ---: |

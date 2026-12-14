@@ -24,7 +24,24 @@ Arrows indicate the direction of better performance. Great Britain includes Nort
 
 Of **24 operators** with comparable cancellation and punctuality rates in both periods, **18** had higher cancellation rates, **21** had lower three-minute punctuality and **18** worsened on both. Three improved on both. Each matched operator contributes one observation. An operator without a valid rate in either period is excluded; Great Britain serves separately as the volume-weighted national benchmark. [Matched-operator SQL](../sql/operator_breadth.sql)
 
+## Which operators moved most?
+
+Each comparison pairs an operator with its own Period 08 rate one year earlier. A falling cancellation rate is an improvement; higher three-minute punctuality and PPM are improvements. All three comparisons have 24 eligible operators. Lumo (West Coast) lacks a 2025 baseline. Great Britain, geographic totals and sector totals are excluded. Equal changes share a rank.
+
+| Measure | Biggest improvement, 2025 → 2026 | Biggest deterioration, 2025 → 2026 |
+| --- | --- | --- |
+| Cancellation rate | Hull Trains: 2.25% → 1.19% (−1.06 pp) | Lumo (East Coast): 0.00% → 6.08% (+6.08 pp) |
+| Recorded stops within three minutes | Heathrow Express: 87.00% → 88.00% (+1.00 pp) | Caledonian Sleeper: 65.89% → 42.73% (−23.16 pp) |
+| PPM | Merseyrail: 91.08% → 92.00% (+0.92 pp) | Grand Central: 74.39% → 50.81% (−23.58 pp) |
+
+Heathrow Express, Merseyrail and South Western Railway improved on all three measures. Hull Trains illustrates why separate rankings matter: it made the largest cancellation improvement, while three-minute punctuality fell from 64.82% to 56.13%.
+
+Service volumes give those changes context. Lumo (East Coast) planned 251 and 296 trains in the two periods. Caledonian Sleeper had 1,196 and 1,142 recorded station stops. A given number of disrupted trains or stops moves a smaller operator’s rate further. These are four-week changes; comparing their effects on passengers would require passenger volumes.
+
+Run the [full operator rankings](../sql/operator_period_rankings.sql) for both source percentages, the signed percentage-point change, the outcome and ranks in both directions for every eligible operator.
+
 ## Does the annual history tell the same story?
+
 
 ![Two line charts comparing Northern and Great Britain across seven financial years. Northern's cancellation rate fell from 5.84% to 3.53% in the last complete year, while station-stop punctuality stayed near 79%.](annual-performance.png)
 
