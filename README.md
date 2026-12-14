@@ -1,8 +1,10 @@
 # Great Britain rail performance pipeline
 
-How much did Northern Trains' reliability change in a year, and did the same thing happen across Great Britain? This project uses three Office of Rail and Road (ORR) datasets to follow planned trains, recorded station stops and destination arrivals through a Python, PostgreSQL and FastAPI pipeline.
+This Python pipeline tracks cancellations, station punctuality and destination arrivals across **25 train operators** in Great Britain. Each refresh validates three Office of Rail and Road (ORR) datasets and publishes them together in PostgreSQL. FastAPI serves each operator’s history. A dated snapshot lets anyone reproduce the analysis after ORR revises its figures.
 
-**In Period 08, Northern went from 77.65% to 72.90% of planned trains meeting the Public Performance Measure.** Its cancellation rate also rose. Yet its three-minute station punctuality moved *closer* to the national benchmark because Great Britain's result fell faster.
+**Across operators, the decline was widespread.** Comparing the four-week autumn reporting period (Period 08) in 2025 and 2026, **18 of the 24 operators** with cancellation and punctuality rates available in both periods had more cancellations as a share of planned trains *and* a smaller share of recorded stops within three minutes of schedule. [See the matched-operator SQL](sql/operator_breadth.sql).
+
+**Northern Trains is the case study.** Its three-minute punctuality fell 1.94 percentage points, but its gap to Great Britain narrowed because the national figure fell 3.85 points. Great Britain includes Northern. The Public Performance Measure (PPM) counts planned trains that made all booked stops and met the arrival-time threshold at their destination.
 
 | Period 08, 2025/26 → 2026/27 | Northern Trains | Great Britain |
 | --- | ---: | ---: |
@@ -10,7 +12,7 @@ How much did Northern Trains' reliability change in a year, and did the same thi
 | Recorded stops within three minutes | 73.01% → 71.07% | 81.36% → 77.51% |
 | Public Performance Measure | 77.65% → 72.90% | 82.89% → 78.11% |
 
-The annual history gives a different perspective. Northern's estimated cancellation rate fell from 5.84% to 3.53% in the last complete financial year. [Read the findings, comparisons across operators and limitations](docs/findings.md).
+Northern's estimated cancellation rate fell from 5.84% in 2024/25 to 3.53% in 2025/26, even though the later Period 08 comparison worsened. [Read the findings and limitations](docs/findings.md) · [Inspect the SQL behind the table](sql/three_measure_comparison.sql) · [Review the pipeline tests](tests/test_postgres.py).
 
 ![Northern and Great Britain annual cancellation rates and three-minute station punctuality, 2019/20 to 2025/26](docs/annual-performance.png)
 
@@ -41,7 +43,7 @@ Start the demo in either shell:
 docker compose -f compose.yaml -f compose.demo.yaml up --build -d
 ```
 
-Open [interactive API docs](http://localhost:8000/docs) or [Northern's PPM series](http://localhost:8000/ppm/Northern%20Trains). Each endpoint returns the entity, observation count and railway periods ordered newest first. A successful demo load publishes **2,449 cancellation, 3,997 punctuality and 3,069 PPM observations**.
+Once the API starts, open the [operator list](http://localhost:8000/operators) and use a name in the [interactive API docs](http://localhost:8000/docs). For example, [Avanti West Coast punctuality](http://localhost:8000/punctuality/Avanti%20West%20Coast) returns its history, newest period first. A successful demo load publishes **2,449 cancellation, 3,997 punctuality and 3,069 PPM observations**.
 
 To reproduce the headline table from PowerShell:
 
