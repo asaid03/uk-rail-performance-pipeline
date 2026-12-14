@@ -48,3 +48,5 @@ jobs:
           docker compose run --rm ingest python -m src.database.load --snapshot-dir examples/2026-12-14
           curl --fail --silent --show-error 'http://127.0.0.1:8000/ppm/Northern%20Trains' > /tmp/rail-ppm.json
           python -c 'import json; rows=json.load(open("/tmp/rail-ppm.json"))["data"]; assert next(r for r in rows if (r["period_start_year"], r["period_number"]) == (2026, 8))["ppm_pct"] == 72.90'
+          curl --fail --silent --show-error 'http://127.0.0.1:8000/operators' > /tmp/rail-operators.json
+          python -c 'import json; ops=json.load(open("/tmp/rail-operators.json")); assert len(ops) == 25 and "Northern Trains" in ops and "Great Britain" not in ops'

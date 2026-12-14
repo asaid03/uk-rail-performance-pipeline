@@ -1,7 +1,6 @@
 name: rail-performance-v2
 x-app: &app
   build: .
-  image: rail-performance-v2-app
   environment:
     PGHOST: db
     PGDATABASE: rail

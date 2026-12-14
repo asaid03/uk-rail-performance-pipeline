@@ -6,6 +6,8 @@ The [quickstart](../README.md#run-the-published-analysis) loads a fixed snapshot
 
 The HTTP API binds to `127.0.0.1:8000`. Example routes are `/cancellations/Northern%20Trains`, `/punctuality/Great%20Britain` and `/ppm/Northern%20Trains`. Each returns `operator`, `count` and a `data` array, newest first. PPM also accepts the mapped geography and sector labels. Unknown entities return 404. Explore the response in [Swagger UI](http://localhost:8000/docs).
 
+Use `GET /operators` to find available operator labels. The national benchmark can be queried with the label `Great Britain`.
+
 ## Without Docker
 
 Use Python 3.11, PostgreSQL 15 and an empty project database. The database user needs permission to create tables in the target schema. Set standard libpq environment variables (`PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD`), use a local password file, or set `DATABASE_URL`. Keep credentials outside Git. In PowerShell:

@@ -2,13 +2,30 @@ from contextlib import closing
 
 from fastapi import FastAPI, HTTPException
 from psycopg2.extras import RealDictCursor
+from src.api.models import Cancellation, DestinationPerformance, Punctuality, Series
 
 from src.database.load import connect
 
-app = FastAPI(title="Rail performance")
+app = FastAPI(
+    title="Great Britain rail performance",
+    description="Railway-period histories from ORR. Percentages range from 0 to 100. "
+                "Source values marked not applicable are returned as null.",
+    version="2.0",
+)
 
 
-@app.get("/cancellations/{operator}")
+@app.get("/operators", response_model=list[str])
+def operators():
+    """List operator labels available for cancellation comparisons."""
+    with closing(connect()) as conn, conn.cursor() as cur:
+        cur.execute("""
+            SELECT DISTINCT entity FROM cancellations
+            WHERE entity <> 'Great Britain' ORDER BY entity
+        """)
+        return [row[0] for row in cur.fetchall()]
+
+
+@app.get("/cancellations/{operator}", response_model=Series[Cancellation])
 def cancellations(operator: str):
     return operator_series(operator, """
             SELECT period_start_year, period_number, trains_planned,
@@ -18,7 +35,7 @@ def cancellations(operator: str):
         """)
 
 
-@app.get("/punctuality/{operator}")
+@app.get("/punctuality/{operator}", response_model=Series[Punctuality])
 def punctuality(operator: str):
     return operator_series(operator, """
         SELECT period_start_year, period_number, recorded_station_stops,
@@ -28,7 +45,7 @@ def punctuality(operator: str):
     """)
 
 
-@app.get("/ppm/{operator}")
+@app.get("/ppm/{operator}", response_model=Series[DestinationPerformance])
 def ppm(operator: str):
     return operator_series(operator, """
         SELECT period_start_year, period_number, entity_level, ppm_pct
