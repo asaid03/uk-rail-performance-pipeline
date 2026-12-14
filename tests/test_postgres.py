@@ -12,6 +12,8 @@ from src.api.main import cancellations
 from src.database.load import connect, load_snapshot
 from test_ingest import sample_row, punctuality_row
 from test_ppm import ppm_row
+from test_replay import EXAMPLE
+from src.data_processing.replay import read_bundle
 
 
 @unittest.skipUnless(os.getenv("RAIL_TEST_POSTGRES") == "1", "requires test PostgreSQL")
@@ -108,3 +110,23 @@ class PostgresTests(unittest.TestCase):
         self.assertEqual(self.query("SELECT recorded_station_stops, within_3_min_pct FROM punctuality"), [(1000, 78.25)])
         self.assertEqual(self.query("SELECT count(*) FROM ppm WHERE ppm_pct IS NULL"), [(29,)])
         self.assertEqual(self.query("SELECT count(*) FROM ppm_snapshots"), [(1,)])
+
+    def test_published_analysis_reproduces_from_archived_inputs(self):
+        from decimal import Decimal
+        from pathlib import Path
+
+        load_snapshot(self.conn, *read_bundle(EXAMPLE))
+        sql_dir = Path(__file__).resolve().parents[1] / "sql"
+        def report(name):
+            return self.query((sql_dir / name).read_text(encoding="utf-8"))
+
+        pairs = report("three_measure_comparison.sql")
+        self.assertEqual(len(pairs), 4)
+        northern = next(row for row in pairs if row[:2] == ("Northern Trains", 2026))
+        self.assertEqual(northern[-3:], tuple(map(Decimal, ("1.58", "-1.94", "-4.75"))))
+        self.assertEqual(report("operator_breadth.sql"), [(24, 18, 21, 18, 3)])
+        annual = report("annual_performance.sql")
+        self.assertEqual(len(annual), 14)
+        self.assertEqual(max(row[1] for row in annual), 2025)
+        last = next(row for row in annual if row[:2] == ("Northern Trains", 2025))
+        self.assertEqual(last[-2:], (Decimal("3.53"), Decimal("78.50")))
