@@ -16,10 +16,10 @@ Changes are in percentage points (pp). Great Britain is the national benchmark a
 
 ## Run the published analysis
 
-Clone the **v2** branch. From the repository root, use Docker with Compose v2. The first build needs internet access for the images and dependencies. The demo then loads the bundled, checksummed data without contacting ORR. A live refresh is available separately.
+From the repository root, use Docker with Compose v2. The first build needs internet access for the images and dependencies. The demo then loads the bundled, checksummed data without contacting ORR. A live refresh is available separately.
 
 ```sh
-git clone --branch v2 https://github.com/asaid03/uk-rail-performance-pipeline.git
+git clone https://github.com/asaid03/uk-rail-performance-pipeline.git
 cd uk-rail-performance-pipeline
 ```
 
@@ -84,6 +84,6 @@ A release can revise historical figures. Fetching these small tables in full let
 - [Field guide](docs/v2-source-investigation.md) — keys, reporting levels, units and missing values.
 - [Runbook](docs/runbook.md) — local Python setup, test database, refresh failures and raw-data inspection.
 - [Source evaluation](docs/v2-api-evaluation.md) — observed API filtering and CSV behaviour that informed the ingestion design.
-- [GitHub Actions](https://github.com/asaid03/uk-rail-performance-pipeline/actions/workflows/test.yml?query=branch%3Av2) — PostgreSQL integration tests, analytical regression checks and a Docker HTTP smoke test.
+- [GitHub Actions](https://github.com/asaid03/uk-rail-performance-pipeline/actions/workflows/test.yml?query=branch%3Amain) — PostgreSQL integration tests, analytical regression checks and a Docker HTTP smoke test.
 
 Data comes from the Office of Rail and Road. [Snapshot dates, checksums and attribution](examples/README.md).
