@@ -76,7 +76,7 @@ flowchart LR
 | 3138 · punctuality | Recorded station stops and three punctuality thresholds for an entity and period | 2014/15 P01–2026/27 P08 |
 | 3114a · PPM | Percentage meeting the destination-arrival measure for an operator, nation, geography or sector and period | 2019/20 P01–2026/27 P08 |
 
-A release can revise historical figures. Fetching these small tables in full lets the loader capture those revisions. Each metric row points to its raw source digest. PostgreSQL publishes the three tables in one transaction, so an invalid percentage in the final table also rolls back the first two. A session lock coordinates concurrent refreshes. [Implementation decisions and known limits](NOTES.md).
+A release can revise historical figures. Fetching these small tables in full lets the loader capture those revisions. Each metric row points to its raw source digest. PostgreSQL publishes the three tables in one transaction, so an invalid percentage in the final table also rolls back the first two. A session lock coordinates concurrent refreshes. [Inspect a published source](docs/runbook.md#inspect-a-published-source).
 
 ## Explore and verify
 

@@ -99,4 +99,4 @@ The server returned 36 records, including 12 `[z]` values. Local numeric convers
 
 ## Implemented design
 
-The project uses full JSON downloads, PostgreSQL publication in one transaction, and checksummed replay. See [the implementation decisions](../NOTES.md) and [the case study](findings.md).
+The project uses full JSON downloads, PostgreSQL publication in one transaction, and checksummed replay. See [the loader](../src/database/load.py) and [the case study](findings.md).
