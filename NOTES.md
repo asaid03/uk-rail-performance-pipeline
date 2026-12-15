@@ -28,3 +28,7 @@ The offline example exercises the same publication code as the live API. CI cove
 This release is designed for a local portfolio demonstration. A refresh is manual. An unattended deployment would need a persistent database, database backups, a scheduler, restricted service accounts and monitoring. The local Compose database is private to the container network and the HTTP port binds to loopback. The demo uses one database account; production access control is outside the scope of these results.
 
 Quarterly statistics, train-level journeys and passenger counts have different reporting grains. A new question about individual routes or passenger impact would require another source. The case study describes association and leaves causes open.
+
+## Repository cleanup
+
+The README now reproduces the all-operator rankings first. The detailed Northern comparison and its annual chart live together in the findings. The three-measure SQL preserves the cancellation and punctuality columns used by the earlier two-measure query. That earlier query and the empty starter folders were retired. The original quarterly research questions remain as a record of the source choice. This pass changed documentation and repository layout only.

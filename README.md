@@ -12,17 +12,7 @@ This Python pipeline tracks cancellations, station punctuality and destination a
 | Three-minute punctuality | Heathrow Express +1.00 pp | Caledonian Sleeper −23.16 pp |
 | Public Performance Measure (PPM) | Merseyrail +0.92 pp | Grand Central −23.58 pp |
 
-**Northern Trains is the case study.** Its three-minute punctuality fell 1.94 percentage points, but its gap to Great Britain narrowed because the national figure fell 3.85 points. Great Britain includes Northern. PPM counts planned trains that made all booked stops and met the arrival-time threshold at their destination.
-
-| Period 08, 2025/26 → 2026/27 | Northern Trains | Great Britain |
-| --- | ---: | ---: |
-| Weighted cancellation rate | 2.96% → 4.54% | 3.61% → 4.59% |
-| Recorded stops within three minutes | 73.01% → 71.07% | 81.36% → 77.51% |
-| Public Performance Measure | 77.65% → 72.90% | 82.89% → 78.11% |
-
-Northern's estimated cancellation rate fell from 5.84% in 2024/25 to 3.53% in 2025/26, even though the later Period 08 comparison worsened. [Read the findings and limitations](docs/findings.md) · [Inspect the SQL behind the table](sql/three_measure_comparison.sql) · [Review the pipeline tests](tests/test_postgres.py).
-
-![Northern and Great Britain annual cancellation rates and three-minute station punctuality, 2019/20 to 2025/26](docs/annual-performance.png)
+Changes are in percentage points (pp). Great Britain is the national benchmark and is excluded from the rankings. Lumo (West Coast) has no baseline in the earlier period. [National benchmark and Northern case study](docs/findings.md#same-period-a-year-apart).
 
 ## Run the published analysis
 
@@ -53,16 +43,16 @@ docker compose -f compose.yaml -f compose.demo.yaml up --build -d
 
 Once the API starts, open the [operator list](http://localhost:8000/operators) and use a name in the [interactive API docs](http://localhost:8000/docs). For example, [Avanti West Coast punctuality](http://localhost:8000/punctuality/Avanti%20West%20Coast) returns its history, newest period first. A successful demo load publishes **2,449 cancellation, 3,997 punctuality and 3,069 PPM observations**.
 
-To reproduce the headline table from PowerShell:
+To see every operator behind the rankings, run this in PowerShell:
 
 ```powershell
-Get-Content -Raw sql/three_measure_comparison.sql | docker compose exec -T db psql -U rail -d rail -v ON_ERROR_STOP=1
+Get-Content -Raw sql/operator_period_rankings.sql | docker compose exec -T db psql -U rail -d rail -v ON_ERROR_STOP=1
 ```
 
 On macOS or Linux:
 
 ```sh
-docker compose exec -T db psql -U rail -d rail -v ON_ERROR_STOP=1 < sql/three_measure_comparison.sql
+docker compose exec -T db psql -U rail -d rail -v ON_ERROR_STOP=1 < sql/operator_period_rankings.sql
 ```
 
 For the newest available data, run `docker compose run --rm ingest`. To return to the published analysis, run `docker compose run --rm ingest python -m src.database.load --snapshot-dir examples/2026-12-14`. Stop with `docker compose down`. The named volume preserves PostgreSQL data between runs.
@@ -77,7 +67,7 @@ flowchart LR
     D --> E["Raw responses by content hash"]
     D --> F["Period and entity tables"]
     F --> G["FastAPI operator history"]
-    F --> H["SQL case study"]
+    F --> H["Operator rankings and national comparisons"]
 ```
 
 | Source | What one published row measures | History in the example |
@@ -90,17 +80,7 @@ A release can revise historical figures. Fetching these small tables in full let
 
 ## Explore and verify
 
-For a first SQL query, compare Northern's service volume with the published national benchmark in the two reporting periods:
-
-```sql
-SELECT period_start_year, entity, trains_planned, part_cancelled, full_cancelled, cancellation_pct
-FROM cancellations
-WHERE period_start_year IN (2025, 2026) AND period_number = 8
-  AND entity IN ('Northern Trains', 'Great Britain')
-ORDER BY period_start_year, entity;
-```
-
-- [Findings and analysis SQL](docs/findings.md) — Northern versus Great Britain, full-year trends and a matched panel of operators.
+- [Findings and analysis SQL](docs/findings.md) — operator rankings, the national benchmark and Northern's annual trend.
 - [Field guide](docs/v2-source-investigation.md) — keys, reporting levels, units and missing values.
 - [Runbook](docs/runbook.md) — local Python setup, test database, refresh failures and raw-data inspection.
 - [Source evaluation](docs/v2-api-evaluation.md) — observed API filtering and CSV behaviour that informed the ingestion design.
